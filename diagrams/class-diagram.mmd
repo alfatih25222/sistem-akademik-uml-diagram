@@ -1,0 +1,174 @@
+classDiagram
+    direction TB
+
+    class User {
+        <<abstract>>
+        #int id
+        #String email
+        -String passwordHash
+        #String role
+        +login(email: String, password: String) String
+        +verifyToken(token: String) bool
+    }
+
+    class CalonMahasiswa {
+        -String registrationCode
+        -String namaLengkap
+        -String phone
+        -String status
+        +register(data: RegistrationData) bool
+        +checkAdmissionStatus() String
+    }
+
+    class Mahasiswa {
+        -String nim
+        -int maxCredits
+        +submitKrs(courseIds: List~String~) Enrollment
+        +viewSchedule(semester: String) List~Schedule~
+        +viewTranscript() Transcript
+        +scanPresensiQR(qrToken: String) AttendanceQR
+    }
+
+    class Dosen {
+        -String nidn
+        -String nama
+        +approveKrs(enrollmentId: String, keputusan: String, catatan: String) bool
+        +inputGrade(enrollmentId: String, score: float) Grade
+        +generatePresensiQR(scheduleId: String) AttendanceQR
+    }
+
+    class AdminAkademik {
+        -String adminCode
+        +approvePmb(registrationCode: String) Mahasiswa
+        +manageCourseAndSchedule(course: Course) void
+        +generateBilling(nim: String, semester: String) BillingPayment
+    }
+
+    class Enrollment {
+        -String enrollmentId
+        -String semester
+        -String status
+        +addCourse(course: Course) void
+        +validate(rules: List~IKrsValidationRule~) ValidationResult
+        +transitionTo(newStatus: String) void
+    }
+
+    class Course {
+        -String code
+        -String title
+        -int credits
+        -List~String~ prerequisiteCodes
+        +hasPrerequisites(completedCodes: List~String~) bool
+        +getCredits() int
+    }
+
+    class Schedule {
+        -String scheduleId
+        -String day
+        -String timeSlot
+        -String room
+        +detectConflict() List~Schedule~
+        +notifyObservers() void
+    }
+
+    class ScheduleObserver {
+        <<interface>>
+        +onScheduleUpdated(schedule: Schedule) void
+    }
+
+    class Grade {
+        -String gradeId
+        -float numericScore
+        -String letterGrade
+        +calculateLetterGrade() String
+    }
+
+    class Transcript {
+        -String mahasiswaNim
+        -float gpa
+        +calculateGPA() float
+        +exportTranscriptPdf() String
+    }
+
+    class AuditLog {
+        -String logId
+        -String action
+        -DateTime timestamp
+        +recordChange(detail: String) void
+    }
+
+    class BillingPayment {
+        -String paymentId
+        -double amount
+        -String billingStatus
+        +verifyWebhook(signature: String) bool
+        +isSettled() bool
+    }
+
+    class AttendanceQR {
+        -String attendanceId
+        -String qrToken
+        -String attendanceStatus
+        +isTokenValid() bool
+        +recordAttendance(nim: String) bool
+    }
+
+    class ValidationResult {
+        -bool isValid
+        -List~String~ messages
+        +hasErrors() bool
+    }
+
+    class IKrsValidationRule {
+        <<interface>>
+        +validate(mahasiswa: Mahasiswa, enrollment: Enrollment) ValidationResult
+    }
+
+    class CreditLimitRule {
+        -int maxCredits
+        +validate(mahasiswa: Mahasiswa, enrollment: Enrollment) ValidationResult
+    }
+
+    class PrerequisiteRule {
+        +validate(mahasiswa: Mahasiswa, enrollment: Enrollment) ValidationResult
+    }
+
+    class ScheduleConflictRule {
+        +validate(mahasiswa: Mahasiswa, enrollment: Enrollment) ValidationResult
+    }
+
+    class PaymentStatusRule {
+        +validate(mahasiswa: Mahasiswa, enrollment: Enrollment) ValidationResult
+    }
+
+    User <|-- CalonMahasiswa
+    User <|-- Mahasiswa
+    User <|-- Dosen
+    User <|-- AdminAkademik
+
+    CalonMahasiswa --> BillingPayment : pays
+    Mahasiswa --> BillingPayment : pays
+    AdminAkademik --> BillingPayment : manages
+
+    Mahasiswa --> Enrollment : submits
+    Dosen --> Enrollment : reviews
+    Enrollment o-- Course : includes
+    Enrollment *-- Grade : produces
+    Enrollment ..> ValidationResult : returns
+    Enrollment ..> IKrsValidationRule : uses
+
+    Course *-- Schedule : scheduled_in
+    Schedule ..> ScheduleObserver : notifies
+    Schedule --> AttendanceQR : session_for
+
+    Mahasiswa --> Transcript : owns
+    Mahasiswa --> AttendanceQR : scans
+    Dosen --> AttendanceQR : generates
+    Grade ..> AuditLog : logs_to
+
+    IKrsValidationRule <|.. CreditLimitRule
+    IKrsValidationRule <|.. PrerequisiteRule
+    IKrsValidationRule <|.. ScheduleConflictRule
+    IKrsValidationRule <|.. PaymentStatusRule
+
+    note for Enrollment "SRP & OCP: validasi didelegasikan ke rule"

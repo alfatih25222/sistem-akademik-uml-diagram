@@ -1,0 +1,32 @@
+flowchart LR
+    Calon["Calon Mahasiswa"]
+    Mhs["Mahasiswa"]
+    Dosen["Dosen"]
+    Admin["Admin"]
+
+    subgraph SistemAkademik["Sistem Informasi Akademik"]
+        UC1(["Daftar Kuliah / PMB"])
+        UC2(["Verifikasi Pembayaran"])
+        UC3(["Isi KRS"])
+        UC4(["Cek Prasyarat & Batas SKS"])
+        UC5(["Ajukan Dispensasi SKS / Jadwal"])
+        UC6(["Approve KRS"])
+        UC7(["Input Nilai"])
+        UC8(["Generate Transkrip"])
+        UC9(["Kelola Mata Kuliah & Jadwal"])
+    end
+
+    Calon --> UC1
+    UC1 -.->|"&lt;&lt;include&gt;&gt;"| UC2
+
+    Mhs --> UC3
+    UC3 -.->|"&lt;&lt;include&gt;&gt;"| UC4
+    UC5 -.->|"&lt;&lt;extend&gt;&gt;"| UC3
+    Mhs --> UC8
+
+    Dosen --> UC6
+    Dosen --> UC7
+
+    Admin --> UC2
+    Admin --> UC6
+    Admin --> UC9

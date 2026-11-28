@@ -1,0 +1,49 @@
+sequenceDiagram
+    autonumber
+    actor Mhs as Mahasiswa
+    participant UI as Portal Akademik (Web/UI)
+    participant KRS as KrsService
+    participant Rule as KrsValidationEngine
+    participant DB as Database
+    actor Dosen as Dosen Wali
+
+    Mhs->>UI: Pilih daftar mata kuliah & klik Submit KRS
+    UI->>KRS: submitKrs(nim, semesterAktif, listCourseIds)
+    KRS->>DB: ambilDataMahasiswaDanRiwayat(nim)
+    DB-->>KRS: dataMahasiswa, ipk, batasSks, transkrip
+    KRS->>DB: ambilDetailMataKuliahDanJadwal(listCourseIds)
+    DB-->>KRS: dataCourses, jadwalCourses
+
+    KRS->>Rule: validateKrs(dataMahasiswa, dataCourses, jadwalCourses)
+    Rule->>Rule: checkPrerequisiteRule()
+    Rule->>Rule: checkCreditLimitRule(totalSks, batasSks)
+    Rule->>Rule: checkScheduleConflictRule(jadwalCourses)
+
+    alt Validasi gagal (prasyarat kurang / SKS berlebih / jadwal bentrok)
+        Rule-->>KRS: validationResult(isValid=false, errors)
+        KRS-->>UI: rejectKrs(errors)
+        UI-->>Mhs: Tampilkan rincian error & minta perbaiki pilihan KRS
+    else Validasi lolos
+        Rule-->>KRS: validationResult(isValid=true)
+        KRS->>DB: simpanKrs(status="MENUNGGU_PERSETUJUAN")
+        DB-->>KRS: krsId
+        KRS-->>UI: konfirmasiTerkirim(krsId, status="MENUNGGU_PERSETUJUAN")
+        UI-->>Mhs: Tampilkan status KRS terkirim & menunggu approval dosen
+
+        Dosen->>UI: Buka daftar KRS mahasiswa bimbingan
+        UI->>KRS: getDetailKrs(krsId)
+        KRS-->>UI: detailKrs
+
+        Dosen->>UI: Setujui atau tolak KRS
+        UI->>KRS: prosesApprovalKrs(krsId, keputusan, catatan)
+
+        alt Ditolak oleh Dosen Wali
+            KRS->>DB: updateStatusKrs(krsId, status="DITOLAK", catatan)
+            KRS-->>UI: notifikasiKrsDitolak(catatan)
+            UI-->>Mhs: Tampilkan status ditolak & catatan perbaikan dosen
+        else Disetujui oleh Dosen Wali
+            KRS->>DB: updateStatusKrs(krsId, status="DISETUJUI")
+            KRS-->>UI: notifikasiKrsDisetujui(krsId)
+            UI-->>Mhs: Tampilkan KRS aktif & jadwal kuliah semester ini
+        end
+    end

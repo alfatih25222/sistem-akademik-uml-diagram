@@ -1,0 +1,47 @@
+sequenceDiagram
+    autonumber
+    actor Calon as Calon Mahasiswa
+    participant UI as Portal PMB (Web/UI)
+    participant Auth as AuthService
+    participant PMB as AdmissionService
+    participant Pay as PaymentService
+    participant DB as Database
+
+    Calon->>UI: Isi formulir pendaftaran & submit data
+    UI->>Auth: cekAkun / buatAkun(email, password)
+    Auth->>DB: simpanUser(CalonMahasiswa)
+    DB-->>Auth: userId
+    Auth-->>UI: tokenSesi
+
+    UI->>PMB: submitRegistration(userId, dataPendaftaran)
+    PMB->>PMB: validasiKelengkapanData()
+
+    alt Data tidak lengkap / tidak valid
+        PMB-->>UI: error("Data pendaftaran belum lengkap")
+        UI-->>Calon: Tampilkan pesan perbaikan data
+    else Data valid
+        PMB->>DB: simpanPendaftaran(status="MENUNGGU_BAYAR")
+        DB-->>PMB: registrationCode
+        PMB->>Pay: buatTagihanPendaftaran(registrationCode, nominal)
+        Pay->>DB: simpanPayment(status="PENDING")
+        DB-->>Pay: paymentId
+        Pay-->>PMB: infoPembayaran
+        PMB-->>UI: tampilkanKodeRegistrasi & tagihan
+        UI-->>Calon: Tampilkan kode registrasi & instruksi bayar
+
+        Calon->>UI: Melakukan pembayaran & konfirmasi
+        UI->>Pay: prosesPembayaran(paymentId)
+        Pay->>Pay: verifikasiStatusBayar()
+
+        alt Pembayaran gagal / kedaluwarsa
+            Pay->>DB: updatePayment(status="FAILED")
+            Pay-->>UI: error("Pembayaran gagal / belum terverifikasi")
+            UI-->>Calon: Tampilkan status gagal & opsi bayar ulang
+        else Pembayaran berhasil
+            Pay->>DB: updatePayment(status="PAID")
+            Pay-->>PMB: notifikasiLunas(registrationCode)
+            PMB->>DB: updatePendaftaran(status="TERVERIFIKASI")
+            PMB-->>UI: konfirmasiPendaftaranBerhasil(registrationCode)
+            UI-->>Calon: Tampilkan bukti pendaftaran & status aktif
+        end
+    end
